@@ -1,4 +1,4 @@
-from copy import deepcopy
+from copy import copy, deepcopy
 
 WHITE, BLACK, NEUTRAL = 0, 1, 2
 SIZE = 7
@@ -289,6 +289,14 @@ class Board:
     def load(self, state):
         for k, v in deepcopy(state).items():
             setattr(self, k, v)
+
+    def fork(self):
+        """A copy to try actions on, like state() without the deepcopy cost."""
+        b = copy(self)
+        b.minerals, b.next_minerals = self.minerals[:], self.next_minerals[:]
+        b.pieces = [[copy(p) for p in col] for col in self.pieces]
+        b.supplies = [col[:] for col in self.supplies]
+        return b
 
     def notation(self, f, r, action_id):
         p, a = self.pieces[f][r], ACTIONS[action_id]

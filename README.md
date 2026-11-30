@@ -14,6 +14,7 @@ Requires Python 3.8+ (standard library only). From the repository root:
 - `python -m apps.main`: local game on one screen.
 - `python -m apps.server`: host an online game (TCP port 50010).
 - `python -m apps.client`: join an online game. Set `serverip` in `config/config.json` to the host's address first.
+- `python -m apps.auto`: play as white against the heuristic AI.
 
 ## **License**
 Copyright (c) 2025-2026 greg3566, driedham

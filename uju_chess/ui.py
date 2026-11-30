@@ -10,6 +10,7 @@ COLORS = ["white", "black", "#7f0000"]  # by player
 GRAY = "gray"
 ACTED_COLORS = ["#ff9fff", "#3f003f"]
 ACT, END_TURN, UNDO, REDO = range(4)
+AUTO_DELAY = 500  # ms between AI commands
 PALETTE = {Harvest: (9.5, 0), General: (9.5, 1), Pawn: (10.5, 0), Bishop: (10.5, 1), Knight: (10.5, 2), Rook: (10.5, 3), Queen: (10.5, 4)}
 
 
@@ -34,6 +35,11 @@ class UIBoard(Board):
         self.history, self.futures = [self.state()], []
         self.draw()
         self.refresh()
+
+    @property
+    def actor(self):
+        """The player who may command now: the winner once decided."""
+        return self.turn_player if self.winner in (None, NEUTRAL) else self.winner
 
     def draw(self):
         c = self.canvas
@@ -148,11 +154,11 @@ class UIBoard(Board):
             self.command(END_TURN)
 
     def on_undo(self):
-        if self.turn_player in self.control_players and len(self.history) > 1:
+        if self.actor in self.control_players and len(self.history) > 1:
             self.command(UNDO)
 
     def on_redo(self):
-        if self.turn_player in self.control_players and self.futures:
+        if self.actor in self.control_players and self.futures:
             self.command(REDO)
 
     def command(self, kind, f=0, r=0, action_id=0):
@@ -190,3 +196,27 @@ class UIBoard(Board):
             self.futures.clear()
         self.selected = self.product = None
         self.refresh()
+
+
+class AutoBoard(UIBoard):
+    """policy(board) -> action or None plays for the players not in control_players."""
+
+    def __init__(self, canvas, cfg, policy, control_players=(WHITE,)):
+        self.policy = policy
+        super().__init__(canvas, cfg, control_players)
+
+    @property
+    def actor(self):
+        return self.control_players[0] if self.winner is not None else self.turn_player
+
+    def command(self, kind, f=0, r=0, action_id=0):
+        super().command(kind, f, r, action_id)
+        if self.winner is None and self.turn_player not in self.control_players:
+            if kind == UNDO and len(self.history) > 1 or kind == REDO and self.futures:
+                self.canvas.after(AUTO_DELAY, self.command, kind)  # step through the AI's turn
+            else:
+                self.canvas.after(AUTO_DELAY, self.autoplay)
+
+    def autoplay(self):
+        a = self.policy(self)
+        self.command(END_TURN) if a is None else self.command(ACT, *a)

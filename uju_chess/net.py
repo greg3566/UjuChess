@@ -10,7 +10,7 @@ import zlib
 from uju_chess.rules import BLACK, WHITE
 from uju_chess.ui import ACT, COLORS, END_TURN, REDO, UNDO, UIBoard
 
-VERSION = b"p.261130"
+VERSION = b"p.261130dev"
 PORT = 50010
 PING_INTERVAL, TIMEOUT = 1, 5
 HELLO, PING = 4, 5
@@ -182,8 +182,8 @@ class SocketBoard(UIBoard):
 
     def apply(self, kind, frame, f, r, action_id, state_hash):
         try:
-            # Commands come on the sender's turn; a client catching up also replays its own from the server's log.
-            if self.turn_player == self.player and (self.host is None or len(self.log) >= self.peer_count):
+            # Commands come from the sender as actor; a client catching up also replays its own from the server's log.
+            if self.actor == self.player and (self.host is None or len(self.log) >= self.peer_count):
                 raise ValueError("out of turn")
             text = self.advance(kind, f, r, action_id)
             if digest(self) != state_hash:
