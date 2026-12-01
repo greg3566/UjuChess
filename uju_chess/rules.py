@@ -294,7 +294,7 @@ class Board:
         """A copy to try actions on, like state() without the deepcopy cost."""
         b = copy(self)
         b.minerals, b.next_minerals = self.minerals[:], self.next_minerals[:]
-        b.pieces = [[copy(p) for p in col] for col in self.pieces]
+        b.pieces = [[None if p is None else type(p)(p.player, p.acted) for p in col] for col in self.pieces]
         b.supplies = [col[:] for col in self.supplies]
         return b
 

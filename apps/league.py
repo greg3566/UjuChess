@@ -3,7 +3,7 @@ import itertools
 import math
 import time
 from multiprocessing import Pool
-from uju_chess.ai import Heuristic
+from uju_chess.ai.heuristic import Heuristic
 from uju_chess.config import load
 from uju_chess.rules import NEUTRAL, Board
 

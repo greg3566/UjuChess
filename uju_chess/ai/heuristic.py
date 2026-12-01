@@ -39,7 +39,6 @@ class Heuristic:
     tile_bias: float = 0.5
     threat0: float = 1  # best capture left after dodging
     threat1: float = 0.2  # best of the others
-    end: float = -0.1  # ending the turn
 
     def threat(self, board, player):
         opp, targets = 1 - player, victims(board, player)
@@ -70,13 +69,13 @@ class Heuristic:
         return self.side(board, player) - self.side(board, 1 - player)
 
     def weight(self, board, action):
-        """Board score after the action of Board.legal(), or None (end the turn, forfeiting the AP left, plus end)."""
-        if action is None:
-            after = copy(board)
-            after.action_count = board.ap
-            return self.score(after, board.turn_player) + self.end
+        """Board score after the step: an action of Board.legal(), or None (end the turn); with no AP left if it ends
+        the turn."""
         after = board.fork()
-        after.act(*action)
+        if action is not None:
+            after.act(*action)
+        if action is None or not any(after.legal()):
+            after.action_count = after.ap
         return self.score(after, board.turn_player)
 
     def __call__(self, board):
