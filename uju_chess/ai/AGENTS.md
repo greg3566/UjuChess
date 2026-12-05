@@ -16,12 +16,13 @@ AI for Uju Chess. The game runs on the standard library alone; `model.py`, `agen
 - Rulebook action: activating one piece. Ending the turn is not an action.
 - Program command: act, end turn, undo and redo are separate.
 - Step: a piece action, or ending the turn while another action is possible. If nothing else is possible after a
-  piece action, ending the turn is part of that step (for `Heuristic`, its weight is the score with no AP left).
+  piece action, ending the turn is part of that step (for `Heuristic`, its weight is the result if the game ends, else
+  the score with no AP left).
 - Options: the legal steps of a state.
 
 ## Encoding
 - Turn player's view: black's board is rotated by 180 degrees, flipping the file direction of actions (`MIRROR`).
-- Input: 19 planes per square, 7 scalars. The state is Markov.
+- Input: 19 planes per square, 7 scalars. The state is Markov but for repetitions, which are not encoded.
 - Map supplies are not encoded: only maps without supplies are supported.
 - Output index: `action_id * 49 + square`, then `END`.
 

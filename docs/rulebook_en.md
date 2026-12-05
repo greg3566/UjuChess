@@ -54,7 +54,9 @@ Pieces can perform **one** of the following actions:
 ## **Game End**
 - A player who **cannot** activate any pieces during their turn **loses** the game.
   - This typically happens when all pieces granting AP are eliminated.
-- If the game is still undecided and no actions other than Reposition occur for 16 consecutive turns (8 turns per player), the game ends in a **draw**.
+- If the game is still undecided, it ends in a **draw** when:
+  - No actions other than Reposition occur for 16 consecutive turns (8 turns per player).
+  - The same position (pieces, player to move and minerals) occurs for the third time at the start of a turn.
 
 ## **FAQ**
 - **Q:** How do you decide which pieces to activate and in what order?  

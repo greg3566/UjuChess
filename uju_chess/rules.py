@@ -1,4 +1,4 @@
-from copy import copy, deepcopy
+from copy import copy
 
 WHITE, BLACK, NEUTRAL = 0, 1, 2
 SIZE = 7
@@ -16,7 +16,7 @@ def ray(dirs):
 
 class Piece:
     symbol = letter = ""
-    cost = value = ap = 0
+    cost = value = ap = code = 0
     moves = attacks = set()
     slide = harvests = False
     products = ()
@@ -191,10 +191,12 @@ ACTIONS = (
     + [Promote(), Harvest()]
 )
 PIECES = {cls.__name__: cls for cls in [Pawn, Sergeant, Bishop, Knight, Rook, Queen, General, King, Asteroid]}
-for cls in PIECES.values():
+for code, cls in enumerate(PIECES.values()):
+    cls.code = code
     cls.candidate_ids = [i for i, a in enumerate(ACTIONS) if a.allowed(cls)]
 
-STATE = ["turn", "action_count", "ap", "minerals", "next_minerals", "last_progress", "winner", "pieces", "supplies"]
+STATE = ["turn", "action_count", "ap", "minerals", "next_minerals", "last_progress", "winner", "pieces", "supplies",
+         "positions"]
 
 
 def square(name):
@@ -220,6 +222,7 @@ class Board:
         self.turn = 0
         self.last_progress = -1
         self.winner = None
+        self.positions = []  # at the start of each turn
         self.start_turn()
 
     @property
@@ -235,9 +238,17 @@ class Board:
         for player in (WHITE, BLACK):
             self.minerals[player] += self.next_minerals[player]
             self.next_minerals[player] = 0
+        pieces = supplies = 0
+        for f in range(SIZE):
+            for r in range(SIZE):
+                p = self.pieces[f][r]
+                pieces = pieces * 28 + (0 if p is None else 3 * p.code + p.player + 1)
+                supplies = supplies * 2 + (self.supplies[f][r] > 0)
+        position = (pieces, self.turn_player, *self.minerals, supplies)
+        self.positions.append(position)
         if not any(self.legal()):
             self.winner = 1 - self.turn_player
-        elif self.turn - self.last_progress > DRAW_TURNS:
+        elif self.turn - self.last_progress > DRAW_TURNS or self.positions.count(position) >= 3:
             self.winner = NEUTRAL
 
     def action_ids(self, f, r):
@@ -283,19 +294,19 @@ class Board:
         sf, sr = (tf - f) // n, (tr - r) // n
         return all(self.pieces[f + i * sf][r + i * sr] is None for i in range(1, n))
 
-    def state(self):
-        return deepcopy({k: getattr(self, k) for k in STATE})
-
-    def load(self, state):
-        for k, v in deepcopy(state).items():
-            setattr(self, k, v)
+    def load(self, board):
+        """Take the state of a fork, which stays intact."""
+        b = board.fork()
+        for k in STATE:
+            setattr(self, k, getattr(b, k))
 
     def fork(self):
-        """A copy to try actions on, like state() without the deepcopy cost."""
+        """A copy to try actions on or to load later."""
         b = copy(self)
         b.minerals, b.next_minerals = self.minerals[:], self.next_minerals[:]
         b.pieces = [[None if p is None else type(p)(p.player, p.acted) for p in col] for col in self.pieces]
         b.supplies = [col[:] for col in self.supplies]
+        b.positions = self.positions[:]
         return b
 
     def notation(self, f, r, action_id):

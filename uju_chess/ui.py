@@ -1,5 +1,5 @@
 import tkinter as tk
-from uju_chess.rules import (ACTIONS, BLACK, FILES, NEUTRAL, PLAYER_NAMES, RANKS, SIZE, WHITE, Board,
+from uju_chess.rules import (ACTIONS, BLACK, DRAW_TURNS, FILES, NEUTRAL, PLAYER_NAMES, RANKS, SIZE, WHITE, Board,
                              Bishop, General, Harvest, Knight, Move, Pawn, Produce, Promote, Queen, Rook)
 
 TILE, PIECE, FONT = 50, 30, 0.8
@@ -32,7 +32,7 @@ class UIBoard(Board):
         self.canvas = canvas
         self.control_players = control_players
         self.selected = self.product = None
-        self.history, self.futures = [self.state()], []
+        self.history, self.futures = [self.fork()], []
         self.draw()
         self.refresh()
 
@@ -59,6 +59,8 @@ class UIBoard(Board):
         self.turn_bg = c.create_rectangle(*xy, width=2, outline="gray")
         self.turn_text = c.create_text((xy[0] + xy[2]) / 2, (xy[1] + xy[3]) / 2, font=font(0.5, "bold"), state="disabled")
         c.tag_bind(self.turn_bg, "<Button-1>", lambda e: self.on_turn())
+        self.ap_text = c.create_text(0.75 * TILE, 2.75 * TILE, font=font(0.5, "bold"), fill=DARK)
+        self.draw_text = c.create_text(0.75 * TILE, 2.25 * TILE, font=font(0.4, "bold"))
         for x, text, handler in [(0.5, "↺", self.on_undo), (1.0, "↻", self.on_redo)]:
             button = c.create_text(x * TILE, 4.5 * TILE - EDGE, text=text, font=font(1, "bold"), fill=DARK)
             c.tag_bind(button, "<Button-1>", lambda e, h=handler: h())
@@ -129,6 +131,10 @@ class UIBoard(Board):
             bg, fg, text = COLORS[self.winner], COLORS[1 - self.winner], "Win"
         c.itemconfig(self.turn_bg, fill=bg)
         c.itemconfig(self.turn_text, text=text, fill=fg)
+        left = DRAW_TURNS + 1 - (self.turn - self.last_progress)
+        c.itemconfig(self.ap_text, text="" if self.winner is not None else f"AP {self.ap - self.action_count}")
+        c.itemconfig(self.draw_text, text="" if self.winner is not None or left > DRAW_TURNS else f"Draw in {left}",
+                     fill="red" if left <= 2 else DARK)
         for player, (now, later) in enumerate(self.mineral_texts):
             c.itemconfig(now, text=self.minerals[player], fill=COLORS[player])
             c.itemconfig(later, text=self.next_minerals[player])
@@ -192,7 +198,7 @@ class UIBoard(Board):
         elif kind == REDO:
             self.history.append(self.futures.pop())
         else:
-            self.history.append(self.state())
+            self.history.append(self.fork())
             self.futures.clear()
         self.selected = self.product = None
         self.refresh()

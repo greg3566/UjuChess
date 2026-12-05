@@ -69,12 +69,16 @@ class Heuristic:
         return self.side(board, player) - self.side(board, 1 - player)
 
     def weight(self, board, action):
-        """Board score after the step: an action of Board.legal(), or None (end the turn); with no AP left if it ends
-        the turn."""
+        """Board score after the step: an action of Board.legal(), or None (end the turn); if it ends the turn, the
+        result if the game ends, else with no AP left."""
         after = board.fork()
         if action is not None:
             after.act(*action)
         if action is None or not any(after.legal()):
+            end = after.fork()
+            end.end_turn()
+            if end.winner is not None:
+                return self.score(end, board.turn_player)
             after.action_count = after.ap
         return self.score(after, board.turn_player)
 
