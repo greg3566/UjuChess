@@ -196,7 +196,7 @@ if __name__ == "__main__":
     parser.add_argument("--reuse", type=float, nargs=2, default=[1, 4], metavar=("WARMUP", "SELF"),
                         help="samples per new row")
     parser.add_argument("--critic-every", type=int, default=5, help="warmup steps per value-loss step")
-    parser.add_argument("--beta", type=float, default=10, help="of Q in pi'")
+    parser.add_argument("--beta", type=float, default=8, help="of Q in pi'")
     parser.add_argument("--lam", type=float, default=0.9, help="of the policy logits in pi'")
     parser.add_argument("--gamma", type=float, default=0.998)
     parser.add_argument("--explore", type=int, default=20, help="turns with Dirichlet noise")
@@ -208,8 +208,9 @@ if __name__ == "__main__":
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--eval-every", type=int, default=5, help="self-play iterations")
     parser.add_argument("--eval-games", type=int, default=100,
-                        help="each against Heuristic() and between latest and best; the best is replaced if latest "
-                             "scores more in its two matches than the best in its own")
+                        help="each of latest vs best and latest vs previous best (first Heuristic())")
+    parser.add_argument("--z", type=float, default=1.645,
+                        help="the best is replaced if the Elo gain of latest over it exceeds z standard errors")
     parser.add_argument("-o", "--out", default="runs/rl")
     parser.add_argument("--workers", type=int, default=os.cpu_count())
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -225,7 +226,7 @@ if __name__ == "__main__":
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr)
     jobs = lambda it: [(it * args.games + g, args, cfg) for g in range(args.games)]
     pending = pool.map_async(heuristic_game, jobs(0), chunksize=8) if args.warmup else None
-    buffer, best, t0 = [], None, time.time()
+    buffer, best, prev, bp, t0 = [], None, (H, 0), None, time.time()
     for it in range(1, args.warmup + args.iters + 1):
         warm, tc = it <= args.warmup, time.time()
         if warm:
@@ -255,18 +256,28 @@ if __name__ == "__main__":
         print(f"iter {it} {'warmup' if warm else 'self'} {time.time() - t0:.0f}s (collect {tc:.0f}s) | {len(games)} "
               f"games, {new} steps, {sum(turns) / len(turns):.0f} turns, truncated {sum(g[1] is None for g in games)}"
               " | value, policy loss " + " ".join(f"{x:.4f}" for x in (total / n).tolist()), flush=True)
-        ema.save(f"{args.out}/latest.pt", iter=it, online=net.state_dict())
+        ema.save(f"{args.out}/latest.pt", iter=it)
         if it == args.warmup:
             shutil.copy(f"{args.out}/latest.pt", f"{args.out}/warmup.pt")
         if it >= args.warmup and (it - args.warmup) % args.eval_every == 0:
-            score = play((emodel, H), args.eval_games, args, cfg, pool, dev, False)
-            line, better = f"eval: latest vs Heuristic {score:.1%}", best is None
+            lp = play((emodel, prev[0]), args.eval_games, args, cfg, pool, dev, False)
+            line = f"eval: latest vs previous best ({'Heuristic' if prev[0] is H else f'iter {prev[1]}'}) {lp:.1%}"
+            better, lb = best is None, None
             if best is not None:
-                h = play((best[0], H), args.eval_games, args, cfg, pool, dev, False)
-                vs = play((emodel, best[0]), args.eval_games, args, cfg, pool, dev, False)
-                line += f", best (iter {best[1]}) vs Heuristic {h:.1%}, latest vs best {vs:.1%}"
-                better = score + vs > h + 1 - vs
-            print(line + (" -> best" if better else ""), flush=True)
+                lb = play((emodel, best[0]), args.eval_games, args, cfg, pool, dev, False)
+                n = args.eval_games + 1
+                p = [(s * args.eval_games + 0.5) / n for s in (lb, lp, bp)]  # a draw added
+                d, v = [math.log(x / (1 - x)) for x in p], [1 / (n * x * (1 - x)) for x in p]
+                w1, w2 = 1 / v[0], 1 / (v[1] + v[2])
+                gain, se = (w1 * d[0] + w2 * (d[1] - d[2])) / (w1 + w2), (w1 + w2) ** -0.5
+                better = gain > args.z * se
+                line += (f", vs best (iter {best[1]}) {lb:.1%}; best vs previous best {bp:.1%} | latest - best Elo "
+                         f"{gain * 400 / math.log(10):+.0f} ± {se * 400 / math.log(10):.0f}")
+            far = better and best is not None and best[1] - prev[1] >= args.window
+            print(line + (" -> best" if better else "") + (", best -> previous best" if far else ""), flush=True)
             if better:
+                if far:
+                    shutil.copy(f"{args.out}/best.pt", f"{args.out}/previous_best.pt")
+                    prev = best
                 shutil.copy(f"{args.out}/latest.pt", f"{args.out}/best.pt")
-                best = torch.compile(Net.load(f"{args.out}/best.pt", dev), dynamic=True), it
+                best, bp = (torch.compile(Net.load(f"{args.out}/best.pt", dev), dynamic=True), it), lb if far else lp

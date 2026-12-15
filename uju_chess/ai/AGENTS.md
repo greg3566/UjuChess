@@ -22,7 +22,8 @@ AI for Uju Chess. The game runs on the standard library alone; `model.py`, `agen
 
 ## Encoding
 - Turn player's view: black's board is rotated by 180 degrees, flipping the file direction of actions (`MIRROR`).
-- Input: 19 planes per square, 7 scalars. The state is Markov but for repetitions, which are not encoded.
+- Input: 19 planes per square, 7 scalars bounded by tanh(2x). The state is Markov but for repetitions, which are
+  not encoded.
 - Map supplies are not encoded: only maps without supplies are supported.
 - Output index: `action_id * 49 + square`, then `END`.
 
@@ -45,6 +46,10 @@ input has no turn count).
 - Value target (self-play), computed at training time: the rest of the turn as played, then -V_EMA of the next
   turn's first state, discounted per step; the reward if the game ends in the turn.
 - Losses, summed: value BCE to (y + 1) / 2, policy cross-entropy over the options.
+- Eval every `--eval-every` iterations: latest vs best and vs the previous best (first `Heuristic`); best vs
+  previous best is reused. The best is replaced if the Elo gain of latest over it, direct and through the previous
+  best, exceeds `--z` standard errors; the old best then becomes the previous best if at least `--window` iterations
+  (Heuristic: 0) newer than it.
 
 ## Style
 Brief code, no excess comments or helpers. Ask before deciding anything unclear.

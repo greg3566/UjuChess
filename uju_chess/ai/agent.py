@@ -26,7 +26,7 @@ class Agent:
     """Policy of a checkpoint: pi' = softmax(lam * logits + beta * Q) over the options, Q = r or gamma * sigma * V
     after the option; sampled in the first explore turns, its argmax after."""
 
-    def __init__(self, path, beta=10, lam=0.9, gamma=0.998, explore=20):
+    def __init__(self, path, beta=8, lam=0.9, gamma=0.998, explore=20):
         self.net, self.beta, self.lam, self.gamma, self.explore = Net.load(path), beta, lam, gamma, explore
 
     @torch.no_grad()

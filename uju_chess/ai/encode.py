@@ -5,6 +5,8 @@ direction of an action flips: (df, fw) becomes (-df, fw).
 Input: planes[c * AREA + f * SIZE + r] for CHANNELS channels, and SCALARS scalars.
 Output: index action_id * AREA + f * SIZE + r for a piece action, END for ending the turn.
 """
+from math import tanh
+
 from uju_chess.rules import ACTIONS, BLACK, DRAW_TURNS, NEUTRAL, PIECES, SIZE
 
 AREA = SIZE * SIZE
@@ -16,7 +18,7 @@ CHANNELS = 2 * len(KINDS) + 3
 SCALARS = 7
 END = len(ACTIONS) * AREA
 OUTPUTS = END + 1
-MINERAL_SCALE, AP_SCALE = 16, 4
+MINERAL_SCALE, AP_SCALE = 16, 5
 
 
 def _mirror(a):
@@ -61,13 +63,13 @@ def encode(board):
             else:
                 planes[(OPP + KIND[type(p)]) * AREA + sq] = 1.0
                 opp_ap += p.ap
-    scalars = [
+    scalars = [tanh(2 * x) for x in (
         board.minerals[me] / MINERAL_SCALE,
         board.next_minerals[me] / MINERAL_SCALE,
         board.minerals[opp] / MINERAL_SCALE,
         (board.ap - board.action_count) / AP_SCALE,
         opp_ap / AP_SCALE,
         float(board.action_count == 0),  # opponent pieces can be taken only by the first action
-        (board.turn - board.last_progress) / DRAW_TURNS,
-    ]
+        (DRAW_TURNS - (board.turn - board.last_progress)) / DRAW_TURNS,
+    )]
     return planes, scalars
