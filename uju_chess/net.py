@@ -10,7 +10,7 @@ import zlib
 from uju_chess.rules import BLACK, WHITE
 from uju_chess.ui import ACT, COLORS, END_TURN, REDO, UNDO, UIBoard
 
-VERSION = b"p.261202dev"
+VERSION = b"p.261224"
 PORT = 50010
 PING_INTERVAL, TIMEOUT = 1, 5
 HELLO, PING = 4, 5
