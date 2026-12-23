@@ -14,7 +14,7 @@ Requires Python 3.8+ (standard library only). From the repository root:
 - `python -m apps.main`: local game on one screen.
 - `python -m apps.server`: host an online game (TCP port 50010).
 - `python -m apps.client`: join an online game. Set `serverip` in `config/config.json` to the host's address first.
-- `python -m apps.auto [checkpoint]`: play as white against the network AI of the checkpoint (default `models/best.pt`, needs torch), or the heuristic AI if it is missing.
+- `python -m apps.auto [checkpoint]`: each side by a human, a human with AI hints, or the AI, whose strength mixes the heuristic AI (0) and the network AI of the checkpoint (1, default `models/best.pt`, needs torch); 0 only if it is missing.
 
 ## **License**
 Copyright (c) 2025-2026 greg3566, driedham

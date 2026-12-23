@@ -208,20 +208,26 @@ class AutoBoard(UIBoard):
     """policy(board) -> action or None plays for the players not in control_players."""
 
     def __init__(self, canvas, cfg, policy, control_players=(WHITE,)):
-        self.policy = policy
+        self.policy, self.timer = policy, None
         super().__init__(canvas, cfg, control_players)
 
     @property
     def actor(self):
-        return self.control_players[0] if self.winner is not None else self.turn_player
+        return self.control_players[0] if self.winner is not None and self.control_players else self.turn_player
+
+    def schedule(self, *call):
+        """Replace the pending AI command, if any, by call (none: only cancel it)."""
+        if self.timer is not None:
+            self.canvas.after_cancel(self.timer)
+        self.timer = self.canvas.after(AUTO_DELAY, *call) if call else None
 
     def command(self, kind, f=0, r=0, action_id=0):
         super().command(kind, f, r, action_id)
         if self.winner is None and self.turn_player not in self.control_players:
             if kind == UNDO and len(self.history) > 1 or kind == REDO and self.futures:
-                self.canvas.after(AUTO_DELAY, self.command, kind)  # step through the AI's turn
+                self.schedule(self.command, kind)  # step through the AI's turn
             else:
-                self.canvas.after(AUTO_DELAY, self.autoplay)
+                self.schedule(self.autoplay)
 
     def autoplay(self):
         a = self.policy(self)

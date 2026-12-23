@@ -82,8 +82,11 @@ class Heuristic:
             after.action_count = after.ap
         return self.score(after, board.turn_player)
 
+    def logits(self, board, options):
+        return [self.beta * self.weight(board, a) for a in options]
+
     def __call__(self, board):
         options = list(board.legal()) + [None] * (board.action_count > 0)
-        logits = [self.beta * self.weight(board, a) for a in options]
+        logits = self.logits(board, options)
         top = max(logits)
         return random.choices(options, [math.exp(l - top) for l in logits])[0]

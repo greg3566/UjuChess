@@ -30,14 +30,18 @@ class Agent:
         self.net, self.beta, self.lam, self.gamma, self.explore = Net.load(path), beta, lam, gamma, explore
 
     @torch.no_grad()
-    def __call__(self, board):
-        opts, me = options(board), board.turn_player
+    def logits(self, board, opts):
+        me = board.turn_player
         kids = [after(board, a) for a in opts]
         x = lambda boards: [torch.tensor(t) for t in zip(*map(encode, boards))]
         policy = self.net(*x([board]))[0][0]
         live = [c for c in kids if c.winner is None]
         v = iter(torch.tanh(self.net(*x(live), True) / 2).tolist() if live else [])
         q = torch.tensor([result(c, me) if c.winner is not None else self.gamma * sigma(c, me) * next(v) for c in kids])
-        logits = self.lam * policy[[index(board, a) for a in opts]] + self.beta * q
+        return self.lam * policy[[index(board, a) for a in opts]] + self.beta * q
+
+    def __call__(self, board):
+        opts = options(board)
+        logits = self.logits(board, opts)
         return opts[torch.multinomial(torch.softmax(logits, 0), 1).item() if board.turn < self.explore
                     else logits.argmax().item()]
